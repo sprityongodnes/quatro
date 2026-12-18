@@ -55,7 +55,7 @@
     var ex = data !== null && data !== undefined;
     return { id: id, exists: ex, data: function () { return ex ? data : undefined; }, metadata: { fromCache: false, hasPendingWrites: false } };
   }
-  function poll(read, next, err, every, sig) {
+  function poll(read, next, err, every, sig, noSlow) {
     var stop = false, last = null, timer = null, deadErr = false;
     async function tick() {
       if (stop) return;
@@ -65,10 +65,57 @@
       } catch (e) {
         if (e && (e.code === 'permission' || e.code === 'auth') && !deadErr) { deadErr = true; stop = true; if (err) err({ code: 'revoked', message: e.message }); return; }
       }
-      if (!stop) timer = setTimeout(tick, document.hidden ? every * 4 : every);
+      if (!stop) timer = setTimeout(tick, document.hidden && !noSlow ? every * 4 : every);
     }
     tick();
     return function () { stop = true; clearTimeout(timer); };
+  }
+  /* Flux temps réel (Server-Sent Events) pour une partie en cours : les coups arrivent sans attendre le prochain sondage.
+     Repli automatique sur le sondage si le flux échoue. Un contrôle lent (8 s) rattrape un éventuel événement manqué. */
+  function stream(path, next, err) {
+    var stop = false, es = null, cache, got = false, lastJ = null, fails = 0, stopPoll = null, safety = null, reopen = null;
+    function emit() { var j = JSON.stringify(cache === undefined ? null : cache); if (j !== lastJ) { lastJ = j; next(cache === undefined ? null : cache); } }
+    function put(p, v) {
+      var ks = p.split('/').filter(Boolean);
+      if (!ks.length) { cache = v; return; }
+      if (cache === null || typeof cache !== 'object') cache = {};
+      var c = cache;
+      for (var i = 0; i < ks.length - 1; i++) { if (c[ks[i]] === null || c[ks[i]] === undefined || typeof c[ks[i]] !== 'object') c[ks[i]] = {}; c = c[ks[i]]; }
+      var k = ks[ks.length - 1];
+      if (v === null || v === undefined) { if (Array.isArray(c)) c[k] = undefined; else delete c[k]; } else c[k] = v;
+    }
+    function fallback() {
+      if (stop || stopPoll) return;
+      if (es) { try { es.close(); } catch (e) {} es = null; }
+      clearInterval(safety);
+      stopPoll = poll(function () { return getVal(path); }, function (v) { next(v); }, err, 900, null, true);
+    }
+    async function open() {
+      if (stop) return;
+      if (typeof EventSource === 'undefined') return fallback();
+      try { await ready(); } catch (e) { return fallback(); }
+      if (stop) return;
+      try { es = new EventSource(DBURL + '/' + path + '.json?auth=' + encodeURIComponent(auth.idToken)); } catch (e) { return fallback(); }
+      var mine = es;
+      es.addEventListener('put', function (e) { if (es !== mine) return; try { var m = JSON.parse(e.data); put(m.path, m.data); got = true; fails = 0; emit(); } catch (x) {} });
+      es.addEventListener('patch', function (e) {
+        if (es !== mine) return;
+        try { var m = JSON.parse(e.data), d = m.data || {}; Object.keys(d).forEach(function (k) { put((m.path === '/' ? '' : m.path) + '/' + k, d[k]); }); got = true; emit(); } catch (x) {}
+      });
+      es.addEventListener('cancel', function () { try { mine.close(); } catch (e) {} if (stop) return; stop = true; clearInterval(safety); if (err) err({ code: 'revoked', message: 'Accès refusé' }); });
+      es.addEventListener('auth_revoked', function () { try { mine.close(); } catch (e) {} if (auth) auth.exp = 0; if (!stop) { cache = undefined; setTimeout(open, 200); } });
+      es.onerror = function () {
+        if (es !== mine) return; try { mine.close(); } catch (e) {} es = null; fails++;
+        if (stop) return; if (fails >= 3) return fallback(); setTimeout(open, 400 * fails);
+      };
+    }
+    reopen = open; open();
+    safety = setInterval(async function () {
+      if (stop || stopPoll) return;
+      try { var v = await getVal(path); if (!stop) { cache = v; got = true; emit(); } } catch (e) { if (e && (e.code === 'permission' || e.code === 'auth') && !stop) { stop = true; clearInterval(safety); if (es) try { es.close(); } catch (x) {} if (err) err({ code: 'revoked', message: e.message }); } }
+    }, 8000);
+    setTimeout(async function () { if (!got && !stop && !stopPoll) { try { var v = await getVal(path); if (!got && !stop) { cache = v; got = true; emit(); } } catch (e) {} } }, 2500);
+    return function () { stop = true; clearInterval(safety); if (es) { try { es.close(); } catch (e) {} es = null; } if (stopPoll) stopPoll(); };
   }
   function toRows(obj) {
     if (!obj || typeof obj !== 'object') return [];
@@ -116,7 +163,11 @@
         try { await rq('DELETE', base + '/' + holder); } catch (e) {}
         return { acquired: false };
       },
-      onSnapshot: function (next, err) { return poll(function () { return getVal(path); }, function (v) { next(snapOf(id, v)); }, err, 900); },
+      onSnapshot: function (next, err, opts) {
+        var cb = function (v) { next(snapOf(id, v)); };
+        if (opts && opts.live) return stream(path, cb, err);
+        return poll(function () { return getVal(path); }, cb, err, 900);
+      },
       collection: function (p) { return mkColl(path + '/' + p); }
     };
   }
