@@ -1,2 +1,0 @@
-Mets ici tes images de pions (png, jpg, webp, gif ou svg, carrées de préférence, moins de 200 Ko).
-Elles apparaissent automatiquement dans Profil > Apparence > Skin de tes pions.
