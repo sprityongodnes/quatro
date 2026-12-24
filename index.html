@@ -1264,7 +1264,7 @@ function backupSheet(){
 /* ---------- événements ---------- */
 const A={
   pzreport:()=>{ if(!Z) return; copyText('PUZZLE pos='+Z.moves.slice(0,-1).join('')+' coup='+Z.wrongCol+' type='+Z.ptype+' R='+Z.rem+' idx='+Z.idx,'Signalement copié : envoie-le moi.'); },
-  ontour:()=>drawTourSetup(), tourcreate:()=>createTour(), tset:el=>{ const k=el.dataset.k; let v=el.dataset.v; if(k==='bo'||k==='max') v=+v; else if(k==='play') v=(v==='true'); TS[k]=v; drawTourSetup(); }, onwatch:()=>watchCode(), tourlaunch:el=>tourLaunch([el.dataset.v]), tourwatch:el=>tourWatchGame(el.dataset.v), skinlock:()=>toast('Skin évènement : gagne un tournoi pour le débloquer.'), tourleave:()=>leaveTour(), tourstart:()=>tourStart(), tourdelete:()=>tourDelete(), tourplay:el=>tourPlay(el.dataset.v),
+  ontour:()=>drawTourSetup(), tourcreate:()=>createTour(), tset:el=>{ const k=el.dataset.k; let v=el.dataset.v; if(k==='bo'||k==='max') v=+v; else if(k==='play'||k==='official') v=(v==='true'); TS[k]=v; drawTourSetup(); }, onwatch:()=>watchCode(), tourlaunch:el=>tourLaunch([el.dataset.v]), tourwatch:el=>tourWatchGame(el.dataset.v), skinlock:()=>toast('Skin évènement : gagne un tournoi pour le débloquer.'), tourleave:()=>leaveTour(), tourstart:()=>tourStart(), tourdelete:()=>tourDelete(), tourplay:el=>tourPlay(el.dataset.v),
   mist:()=>startMist(), mistnext:()=>mistNext(), mistleave:()=>{ M=null; go('puzzles'); },
   onclk:el=>{ S.online.clk=+el.dataset.v; save(); render(); },
   onemo:el=>sendEmote(+el.dataset.v),
@@ -1425,7 +1425,12 @@ function okImg(u){ return typeof u==='string'&&u.length<200&&/^skins\/[A-Za-z0-9
 function absU(u){ try{ return new URL(u,document.baseURI).href; }catch(e){ return u; } }
 function owned(p){ const o=(S.settings&&S.settings.owned)||{}; return !!o[p]; }
 function unlockSkin(p,from){ p=fixP(p); if(!okImg(p)||owned(p)) return false; S.settings.owned=Object.assign({},S.settings.owned||{},{[p]:{from:from||'',at:Date.now()}}); save(); return true; }
-function setSkin(n,u){ const r=document.documentElement; u=fixP(u); if(okImg(u)){ r.style.setProperty('--skin'+n,'url("'+absU(u)+'")'); r.setAttribute('data-skin'+n,'1'); } else { r.style.removeProperty('--skin'+n); r.removeAttribute('data-skin'+n); } }
+const SKCSS={};
+function skinStyle(){ let el=document.getElementById('skinstyle'); if(!el){ el=document.createElement('style'); el.id='skinstyle'; document.head.appendChild(el); }
+  el.textContent=[1,2].map(n=>SKCSS[n]?'html[data-skin'+n+'] .disc.p'+n+'::before{background:'+SKCSS[n]+' center/cover no-repeat!important}html[data-skin'+n+'] .disc.p'+n+'::after{display:none!important}html[data-skin'+n+'] .dot.p'+n+'{background:'+SKCSS[n]+' center/cover no-repeat!important}':'').join(''); }
+const DU={};
+function warm(u){ if(DU[u]!==undefined) return; DU[u]=null; fetch(absU(u),{cache:'reload'}).then(r=>{ if(!r.ok) throw new Error(r.status); return r.blob(); }).then(b=>new Promise((ok,ko)=>{ const f=new FileReader(); f.onload=()=>ok(f.result); f.onerror=ko; f.readAsDataURL(b); })).then(d=>{ DU[u]=d; refreshSkins(); }).catch(e=>{ DU[u]=undefined; if(!warm.warned){ warm.warned=1; try{ toast('Image du skin introuvable : '+absU(u)); }catch(_){} } }); }
+function setSkin(n,u){ const r=document.documentElement; u=fixP(u); if(okImg(u)){ warm(u); const v='url("'+(DU[u]||absU(u))+'")'; r.style.setProperty('--skin'+n,v); r.setAttribute('data-skin'+n,'1'); SKCSS[n]=v; } else { r.style.removeProperty('--skin'+n); r.removeAttribute('data-skin'+n); delete SKCSS[n]; } skinStyle(); }
 function refreshSkins(){
   const my=look().skin||null; let m=1, opp=null;
   if(typeof ON!=='undefined'&&ON.cur&&ON.cur.mySide){ m=ON.cur.mySide; opp=ON.cur.oppSkin||null; }
@@ -1898,22 +1903,25 @@ async function createTour(){
   try{
     for(let i=0;i<4;i++){ const s=await NET.db.doc('matches/'+code).get(); if(!s.exists) break; code=genCode(); }
     const doc={id:code,type:'tour',v:2,hostId:NET.id,hostName:NET.prof.name,status:'open',bo:o.bo===3?3:1,mode:o.mode==='auto'?'auto':'org',max:o.max,clock:cm?cm*60000:0,createdAt:Date.now(),lastAt:Date.now(),moves:''};
-    if(o.skin&&okImg(fixP(o.skin))) doc.evSkin=fixP(o.skin);
+    if(o.official&&NET.isAdmin){ doc.official=true; if(o.skin&&okImg(fixP(o.skin))) doc.evSkin=fixP(o.skin); }
     if(o.play) doc['p_'+NET.id]={n:NET.prof.name,e:Math.round(NET.prof.elo),t:Date.now()};
     await NET.db.doc('matches/'+code).set(doc);
     openTour(code);
   }catch(e){ toast('Impossible de créer le tournoi.'); }
 }
+async function loadAdmin(){ if(NET.isAdmin!==undefined) return; try{ const sn=await NET.db.doc('admins/'+NET.id).get(); NET.isAdmin=!!(sn.exists&&sn.data().ok===true); }catch(e){ NET.isAdmin=false; } }
 function drawTourSetup(){
+  if(NET.isAdmin===undefined){ loadAdmin().then(()=>{ if(full==='tourset') drawTourSetup(); }); }
   tab='online'; full='tourset'; G=null; Z=null; drawTabs(); const o=TS;
   const seg=(k,arr)=>'<div class="seg">'+arr.map(a=>'<button class="'+(o[k]===a[0]?'on':'')+'" data-a="tset" data-k="'+k+'" data-v="'+a[0]+'">'+a[1]+'</button>').join('')+'</div>';
-  const evs=SKINS.filter(f=>f.ev);
+  const evs=(NET.isAdmin&&o.official)?SKINS.filter(f=>f.ev):[];
   $('#app').innerHTML='<div class="top"><button class="icon-btn" data-a="tourleave" aria-label="Retour">'+IC.back+'</button><div class="who grow"><b>Nouveau tournoi</b><span>Élimination directe, arbre automatique</span></div></div><div class="stack"><div class="card stack">'
    +'<div><div class="eyebrow" style="margin-bottom:6px">Format d’un duel</div>'+seg('bo',[[1,'1 partie'],[3,'Meilleur des 3']])+'</div>'
    +'<div><div class="eyebrow" style="margin-bottom:6px">Joueurs maximum</div>'+seg('max',[[8,'8'],[16,'16'],[32,'32'],[64,'64']])+'</div>'
    +'<div><div class="eyebrow" style="margin-bottom:6px">Lancement des matchs</div>'+seg('mode',[['org','Par l’organisateur'],['auto','Automatique']])+'</div>'
    +'<div><div class="eyebrow" style="margin-bottom:6px">Ton rôle</div>'+seg('play',[[true,'Je joue'],[false,'Organisateur seulement']])+'</div>'
-   +(evs.length?'<div><div class="eyebrow" style="margin-bottom:6px">Skin du vainqueur</div><div class="skinrow"><button class="skt '+(o.skin?'':'on')+'" data-a="tset" data-k="skin" data-v="" aria-label="Aucun">∅</button>'+evs.map(f=>'<button class="skt ev '+(o.skin===f.p?'on':'')+'" data-a="tset" data-k="skin" data-v="'+esc(f.p)+'" title="'+esc(f.n)+'" aria-label="'+esc(f.n)+'" style="background-image:url(&quot;'+esc(absU(f.p))+'&quot;)"></button>').join('')+'</div><p class="small muted">Le vainqueur débloque ce skin.</p></div>':'')
+   +(NET.isAdmin?'<div><div class="eyebrow" style="margin-bottom:6px">Type de tournoi</div>'+seg('official',[[false,'Entre amis'],[true,'Officiel']])+'</div>':'<p class="small muted">Les tournois officiels (avec skin évènement) sont réservés aux organisateurs agréés. Ton identifiant : <b style="user-select:all">'+esc(NET.id||'')+'</b></p>')
+   +(evs.length?'<div><div class="eyebrow" style="margin-bottom:6px">Skin du vainqueur</div><div class="skinrow"><button class="skt '+(o.skin?'':'on')+'" data-a="tset" data-k="skin" data-v="" aria-label="Aucun">∅</button>'+evs.map(f=>'<button class="skt ev '+(o.skin===f.p?'on':'')+'" data-a="tset" data-k="skin" data-v="'+esc(f.p)+'" title="'+esc(f.n)+'" aria-label="'+esc(f.n)+'" style="background-image:url(&quot;'+esc(absU(f.p))+'&quot;)"></button>').join('')+'</div><p class="small muted">Le vainqueur débloque ce skin.</p></div>':(NET.isAdmin&&o.official?'<p class="small muted">Aucun skin évènement dans le dossier skins (fichiers event-…).</p>':''))
    +'<p class="small muted">De 3 à '+o.max+' joueurs. Les têtes de série sont classées par Elo, les places libres deviennent des exemptions. Parties amicales : l’Elo ne bouge pas.</p><button class="btn" data-a="tourcreate">Créer le tournoi</button></div></div>';
 }
 async function openTour(code,opt){
@@ -1961,7 +1969,7 @@ async function pollTour(){
 }
 function tourHousekeeping(t){
   const md=tourModel(t); if(!md||!md.champion) return; const d=t.d;
-  if(md.champion.id===NET.id&&d.evSkin&&typeof unlockSkin==='function'&&unlockSkin(d.evSkin,t.code)){ toast('Skin évènement débloqué !'); }
+  if(md.champion.id===NET.id&&d.official&&d.evSkin&&typeof unlockSkin==='function'&&unlockSkin(d.evSkin,t.code)){ toast('Skin évènement débloqué !'); }
   if(d.hostId===NET.id&&d.status==='live'&&!d.winnerId){ NET.db.doc('matches/'+t.code).update({status:'done',winnerId:md.champion.id,winnerName:md.champion.name,lastAt:Date.now()}).catch(()=>{}); }
 }
 function matchCard(t,M,md){
@@ -1985,12 +1993,12 @@ function matchCard(t,M,md){
 function drawTour(){
   const t=TR; if(!t||!t.d||full!=='tour') return; const d=t.d, isOrg=d.hostId===NET.id, P=plist(d), max=+d.max||16;
   const inIt=!!d['p_'+NET.id]||(d.seed&&seedPlayers(d).indexOf(NET.id)>=0);
-  let h='<div class="top"><button class="icon-btn" data-a="tourleave" aria-label="Retour">'+IC.back+'</button><div class="who grow"><b>Tournoi de '+esc(d.hostName)+'</b><span>Code '+esc(d.id)+' · '+(+d.bo===3?'meilleur des 3':'1 partie')+' par duel'+(d.clock?' · chrono '+Math.round(d.clock/60000)+' min':'')+'</span></div></div><div class="stack">';
+  let h='<div class="top"><button class="icon-btn" data-a="tourleave" aria-label="Retour">'+IC.back+'</button><div class="who grow"><b>'+(d.official?'🏅 Tournoi officiel · ':'Tournoi de ')+esc(d.hostName)+'</b><span>Code '+esc(d.id)+' · '+(+d.bo===3?'meilleur des 3':'1 partie')+' par duel'+(d.clock?' · chrono '+Math.round(d.clock/60000)+' min':'')+'</span></div></div><div class="stack">';
   h+='<div class="card flat" style="padding:8px 12px"><span class="small">'+(isOrg?'<b>Tu es l’organisateur</b>'+(inIt?' et tu joues':' (tu ne joues pas)'):inIt?'Tu es <b>joueur</b>':'Tu es <b>spectateur</b>')+'</span></div>';
   if(d.status==='open'){
     h+='<div class="card stack"><div class="eyebrow">Joueurs ('+P.length+'/'+max+')</div><div class="list tlist">'+P.map(p=>'<div class="row sb"><b>'+esc(p.name)+(p.id===NET.id?' (toi)':'')+(p.id===d.hostId?' · orga':'')+'</b><span class="small muted num">Elo '+p.elo+'</span></div>').join('')+(P.length?'':'<p class="small muted">Personne pour l’instant.</p>')+'</div>'
      +'<p class="small muted">Élimination directe : les têtes de série sont classées par Elo, l’arbre se construit tout seul. Parties amicales : l’Elo ne bouge pas.</p>'
-     +(d.evSkin?'<div class="row" style="gap:10px"><span class="skt ev" style="width:36px;height:36px;background-image:url(&quot;'+esc(absU(d.evSkin))+'&quot;)"></span><span class="small">Le vainqueur gagne un skin évènement.</span></div>':'')
+     +(d.official&&d.evSkin?'<div class="row" style="gap:10px"><span class="skt ev" style="width:36px;height:36px;background-image:url(&quot;'+esc(absU(d.evSkin))+'&quot;)"></span><span class="small">Le vainqueur gagne un skin évènement.</span></div>':'')
      +'<div class="row"><button class="btn sec sm" style="flex:1" data-a="oncopy" data-v="code">Copier le code</button><button class="btn sm" style="flex:1" data-a="oncopy" data-v="link">Copier le lien</button></div>';
     h+=isOrg?'<button class="btn" data-a="tourstart" '+(P.length<TMIN?'disabled':'')+'>'+(P.length<TMIN?'Il faut au moins '+TMIN+' joueurs':'Lancer le tournoi ('+P.length+' joueurs)')+'</button><button class="btn line" data-a="tourdelete">Annuler le tournoi</button>':'<p class="small muted" style="text-align:center"><span class="think"><i></i><i></i><i></i></span> L’organisateur va lancer le tournoi…</p>';
     h+='</div>';
@@ -1998,7 +2006,7 @@ function drawTour(){
     const md=d.seed?tourModel(t):null;
     if(!md){ h+='<div class="card"><p class="small">Chargement de l’arbre…</p></div>'; }
     else {
-      if(md.champion) h+='<div class="card result"><div class="eyebrow">Tournoi terminé</div><h3>🏆 Vainqueur : '+esc(md.champion.name)+(md.champion.id===NET.id?' (toi !)':'')+'</h3>'+(d.evSkin?'<p class="small muted">Skin évènement remporté.</p>':'')+'</div>';
+      if(md.champion) h+='<div class="card result"><div class="eyebrow">Tournoi terminé</div><h3>🏆 Vainqueur : '+esc(md.champion.name)+(md.champion.id===NET.id?' (toi !)':'')+'</h3>'+(d.official&&d.evSkin?'<p class="small muted">Skin évènement remporté.</p>':'')+'</div>';
       const cur=md.rounds.findIndex(rs=>rs.some(M=>!M.done));
       if(isOrg&&!md.champion){
         h+='<div class="card stack"><div class="eyebrow">Organisateur</div>'+(d.mode==='auto'?'<p class="small muted">Lancement automatique : les matchs s’ouvrent dès que les deux joueurs sont connus.</p>':'<p class="small muted">Lance les matchs un par un avec le bouton « Lancer » de chaque match. Tu peux aussi regarder les parties en cours.</p>')+'<button class="btn line sm" data-a="tourdelete">Supprimer le tournoi</button></div>';
@@ -3036,7 +3044,13 @@ const I18N_DICT={
 "L’organisateur va lancer le tournoi…": "The organizer will start the tournament…",
 "Élimination directe : les têtes de série sont classées par Elo, l’arbre se construit tout seul. Parties amicales : l’Elo ne bouge pas.": "Knockout: seeds are ranked by Elo and the bracket builds itself. Friendly games: Elo does not change.",
 "Aucun skin chargé. Vérifie ta connexion puis rouvre cet onglet. Pour en ajouter : images dans le dossier <b>skins</b> de ton dépôt GitHub.": "No skin loaded. Check your connection and reopen this tab. To add some: put images in the <b>skins</b> folder of your GitHub repo.",
-"Lance les matchs un par un avec le bouton « Lancer » de chaque match. Tu peux aussi regarder les parties en cours.": "Start matches one by one with each match's “Start” button. You can also watch games in progress."
+"Lance les matchs un par un avec le bouton « Lancer » de chaque match. Tu peux aussi regarder les parties en cours.": "Start matches one by one with each match's “Start” button. You can also watch games in progress.",
+"Type de tournoi": "Tournament type",
+"Entre amis": "Among friends",
+"Officiel": "Official",
+"Les tournois officiels (avec skin évènement) sont réservés aux organisateurs agréés. Ton identifiant : ": "Official tournaments (with an event skin) are reserved for approved organizers. Your ID: ",
+"Aucun skin évènement dans le dossier skins (fichiers event-…).": "No event skin in the skins folder (event-… files).",
+"🏅 Tournoi officiel · ": "🏅 Official tournament · "
 };
 let LANG='fr';
 const I18N_COLLECT=/[?&]i18n=collect\b/.test(location.search)?(window.__i18nMiss=new Set()):null;
