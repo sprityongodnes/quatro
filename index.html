@@ -75,6 +75,7 @@ p{margin:0}
 .lvl.auto b{font-size:17px;padding-top:2px}
 /* en-tête */
 .head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+#splash{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .35s}#splash.off{opacity:0;pointer-events:none}#splash .wm{width:min(62vw,300px);height:auto}#splash .ld{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:#E83A47;animation:spl .8s linear infinite}@keyframes spl{to{transform:rotate(360deg)}}.wm-d{display:none!important}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .wm-l{display:none!important}:root:not([data-theme="light"]) .wm-d{display:block!important}}:root[data-theme="dark"] .wm-l{display:none!important}:root[data-theme="dark"] .wm-d{display:block!important}.brand .wm{height:22px;width:auto}.gbtnbox{display:flex;justify-content:center;min-height:44px}.acct{display:flex;flex-direction:column;gap:10px}
 .brand{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:800;font-size:22px}
 .av{width:44px;height:44px;flex:none}
 .av svg{width:100%;height:100%;display:block}
@@ -252,11 +253,11 @@ textarea{width:100%;min-height:90px;border-radius:12px;border:1.5px solid var(--
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 
-</head><body><script src="config.js"></script><script src="net.js"></script><div id="app"></div>
+<div id="splash" role="status" aria-label="Chargement"><img class="wm wm-l" src="logo-light.png" alt="Quatro"><img class="wm wm-d" src="logo-dark.png" alt="Quatro"><div class="ld"></div></div></head><body><script src="config.js"></script><script src="google.js"></script><script src="net.js"></script><div id="app"></div>
 <div class="tabs" id="tabs"><nav></nav></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script id="engine">
+<script>window.__t0=Date.now();</script><script id="engine">
 /* Moteur Puissance 4 : recherche negamax alpha-bêta, évaluation, coach, puzzles. */
 const Engine = (function () {
   'use strict';
@@ -746,7 +747,7 @@ function render(){
 
 /* ---------- Accueil ---------- */
 function head(){
-  return '<div class="head"><div class="brand"><div class="av">'+quatro()+'</div>Quatro</div><div class="row" style="gap:8px"><span class="chip flame num">'+IC.flame+S.streak.n+'</span><span class="chip xp num">'+IC.bolt+S.xp+'</span></div></div>';
+  return '<div class="head"><div class="brand"><div class="av">'+quatro()+'</div><img class="wm wm-l" src="logo-light.png" alt="Quatro"><img class="wm wm-d" src="logo-dark.png" alt="Quatro"></div><div class="row" style="gap:8px"><span class="chip flame num">'+IC.flame+S.streak.n+'</span><span class="chip xp num">'+IC.bolt+S.xp+'</span></div></div>';
 }
 function ringSVG(p,size){
   const r=34,c=2*Math.PI*r; return '<svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="'+r+'" fill="none" stroke="var(--surface2)" stroke-width="9"/><circle cx="42" cy="42" r="'+r+'" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+(c*clamp(p,0,1)).toFixed(1)+' '+c.toFixed(1)+'"/></svg>';
@@ -1252,6 +1253,7 @@ function viewMe(v){
   h+='<div class="grid2"><div class="tile"><span class="eyebrow">Série</span><b class="num">'+S.streak.n+'</b><span class="small muted">Record '+S.streak.best+'</span></div><div class="tile"><span class="eyebrow">Parties</span><b class="num">'+st.w+'-'+st.d+'-'+st.l+'</b><span class="small muted">V-N-D</span></div><div class="tile"><span class="eyebrow">Précision</span><b class="num">'+(st.accN?Math.round(st.accSum/st.accN):'—')+(st.accN?'%':'')+'</b><span class="small muted">Moyenne</span></div><div class="tile"><span class="eyebrow">Puzzles</span><b class="num">'+st.pSolved+'</b><span class="small muted">Résolus</span></div></div>';
   h+='<div class="card"><h3 style="margin-bottom:10px">Compétences</h3><div class="list">'+Object.keys(TYPES).map(k=>{ const a=st.tactics[k]||[0,0]; const p=a[1]?Math.round(a[0]/a[1]*100):0; return '<div class="sk"><span>'+TYPES[k].n+'</span><div class="pbar grow"><i style="width:'+p+'%"></i></div><span class="num small muted" style="width:36px;text-align:right">'+(a[1]?p+'%':'—')+'</span></div>'; }).join('')+'</div></div>';
   if(S.history.length) h+='<div class="card"><h3 style="margin-bottom:10px">Dernières parties</h3><div class="list">'+S.history.slice(0,8).map((g,i)=>'<button class="mv" data-a="review" data-v="'+(i+1)+'"><span class="badge" style="background:var(--'+(g.res==='w'?'excellent':g.res==='d'?'inacc':'blunder')+')">'+(g.res==='w'?(LANG==='en'?'W':'V'):g.res==='d'?(LANG==='en'?'D':'N'):(LANG==='en'?'L':'D'))+'</span><span class="grow"><b>Niveau '+g.level+'</b> · '+(g.mode==='ranked'?'classée':'entraînement')+'<br><span class="small muted">précision '+g.acc+'%'+(g.mode==='ranked'?' · Elo '+(g.delta>0?'+':'')+g.delta:'')+'</span></span></button>').join('')+'</div></div>';
+  h+=accountCard();
   h+=lookCard();
   h+='<div class="card stack"><h3>Réglages</h3><div class="field"><div class="eyebrow">Objectif quotidien</div><div class="seg">'+[[40,'Détendu · 40'],[60,'Régulier · 60'],[100,'Intense · 100']].map(g=>'<button class="'+(S.goal===g[0]?'on':'')+'" data-a="goal" data-v="'+g[0]+'">'+g[1]+'</button>').join('')+'</div><p class="small muted">XP à gagner chaque jour pour entretenir ta série. Un puzzle vaut 10, une partie 15 à 40, une leçon 30.</p></div><div class="field"><div class="eyebrow">Langue</div><div class="seg">'+[['auto','Auto'],['fr','Français'],['en','English']].map(g=>'<button class="'+(((S.settings.lang)||'auto')===g[0]?'on':'')+'" data-a="lang" data-v="'+g[0]+'">'+g[1]+'</button>').join('')+'</div></div><div class="field"><div class="eyebrow">Sons</div><div class="seg"><button class="'+(S.settings.sound?'on':'')+'" data-a="sound" data-v="1">Activés</button><button class="'+(!S.settings.sound?'on':'')+'" data-a="sound" data-v="0">Coupés</button></div></div><div class="field"><div class="eyebrow">Vibrations</div><div class="seg"><button class="'+(S.settings.vibrate?'on':'')+'" data-a="vibr" data-v="1">Activées</button><button class="'+(!S.settings.vibrate?'on':'')+'" data-a="vibr" data-v="0">Coupées</button></div></div><div class="row"><button class="btn sec sm" data-a="starttest" style="flex:1">Refaire le test</button><button class="btn line sm" data-a="backup" style="flex:1">Sauvegarde</button></div></div></div>';
   h+=awFoot(); v.innerHTML=h; drawLookPreview();
@@ -1264,7 +1266,7 @@ function backupSheet(){
 /* ---------- événements ---------- */
 const A={
   pzreport:()=>{ if(!Z) return; copyText('PUZZLE pos='+Z.moves.slice(0,-1).join('')+' coup='+Z.wrongCol+' type='+Z.ptype+' R='+Z.rem+' idx='+Z.idx,'Signalement copié : envoie-le moi.'); },
-  ontour:()=>drawTourSetup(), tourcreate:()=>createTour(), tset:el=>{ const k=el.dataset.k; let v=el.dataset.v; if(k==='bo'||k==='max') v=+v; else if(k==='play'||k==='official') v=(v==='true'); TS[k]=v; drawTourSetup(); }, onwatch:()=>watchCode(), tourlaunch:el=>tourLaunch([el.dataset.v]), tourwatch:el=>tourWatchGame(el.dataset.v), skinlock:()=>toast('Skin évènement : gagne un tournoi pour le débloquer.'), tourleave:()=>leaveTour(), tourstart:()=>tourStart(), tourdelete:()=>tourDelete(), tourplay:el=>tourPlay(el.dataset.v),
+  ontour:()=>drawTourSetup(), tourcreate:()=>createTour(), tset:el=>{ const k=el.dataset.k; let v=el.dataset.v; if(k==='bo'||k==='max') v=+v; else if(k==='play'||k==='official') v=(v==='true'); TS[k]=v; drawTourSetup(); }, onwatch:()=>watchCode(), tourlaunch:el=>tourLaunch([el.dataset.v]), tourwatch:el=>tourWatchGame(el.dataset.v), sheetclose:()=>closeSheet(), gopen:el=>gsheet(el.dataset.v), gout:()=>gSignOut(), skinlock:el=>toast(/Pionnier/i.test(el.dataset.v)?'Skin Pionnier : migre ton compte vers Google pour le débloquer.':'Skin évènement : gagne un tournoi pour le débloquer.'), tourleave:()=>leaveTour(), tourstart:()=>tourStart(), tourdelete:()=>tourDelete(), tourplay:el=>tourPlay(el.dataset.v),
   mist:()=>startMist(), mistnext:()=>mistNext(), mistleave:()=>{ M=null; go('puzzles'); },
   onclk:el=>{ S.online.clk=+el.dataset.v; save(); render(); },
   onemo:el=>sendEmote(+el.dataset.v),
@@ -1410,9 +1412,10 @@ function fixNames(root){
 new MutationObserver(ms=>{ if(colorNames()[0][0]==='Rouge') return; ms.forEach(m=>{ if(m.type==='characterData') fixText(m.target); else m.addedNodes.forEach(n=>fixNames(n)); }); }).observe(document.body,{childList:true,subtree:true,characterData:true});
 function lookCard(){
   const L=look();
+  if(NET.ready&&NET.id&&NET.isAdmin===undefined&&typeof loadAdmin==='function') loadAdmin().then(()=>{ if(NET.isAdmin&&tab==='me'&&!full) render(); });
   return '<div class="card stack"><div><h3>Apparence</h3><p class="small muted" style="margin-top:4px">Ces choix ne changent que ton écran. Ton adversaire garde les siens.</p></div><div class="diagram" style="padding:10px"><div class="miniwrap" style="max-width:300px" id="lookprev"></div></div>'
   +'<div class="field"><div class="eyebrow">Couleur des pions</div><div class="swr">'+Object.keys(PALS).map(k=>'<button class="sw '+(L.pal===k?'on':'')+'" data-a="look" data-k="pal" data-v="'+k+'" aria-label="'+PALS[k].n+'" title="'+PALS[k].n+'"><i style="background:'+PALS[k].c[0]+'"></i><i style="background:'+PALS[k].c[1]+'"></i></button>').join('')+'</div><p class="small muted">'+PALS[L.pal].n+' : '+PALS[L.pal].nm[0][0]+' et '+PALS[L.pal].nm[1][0]+'.</p></div>'
-  +'<div class="field"><div class="eyebrow">Skin de tes pions</div><div class="skinrow"><button class="skt '+(L.skin?'':'on')+'" data-a="skinpick" data-v="" aria-label="Aucun skin">∅</button>'+SKINS.map(f=>{ const own=!f.ev||owned(f.p); return '<button class="skt'+(L.skin===f.p?' on':'')+(own?'':' lock')+(f.ev?' ev':'')+'" data-a="'+(own?'skinpick':'skinlock')+'" data-v="'+esc(f.p)+'" title="'+esc(f.n+(f.ev?(own?' · skin évènement':' · à gagner en tournoi'):''))+'" aria-label="'+esc(f.n)+'" style="background-image:url(&quot;'+esc(absU(f.p))+'&quot;)">'+(own?'':'<b class="lk">🔒</b>')+'</button>'; }).join('')+'</div>'+(SKINS_STATE==='load'?'<p class="small muted">Chargement des skins…</p>':SKINS.length?'<p class="small muted">Ton adversaire en ligne voit ton skin sur tes pions.</p>':'<p class="small muted">Aucun skin chargé. Vérifie ta connexion puis rouvre cet onglet. Pour en ajouter : images dans le dossier <b>skins</b> de ton dépôt GitHub.</p>')+(SKINS.some(f=>f.ev)?'<p class="small muted">🔒 Skins évènement : ils se débloquent en gagnant un tournoi.</p>':'')+'</div>'
+  +'<div class="field"><div class="eyebrow">Skin de tes pions</div><div class="skinrow"><button class="skt '+(L.skin?'':'on')+'" data-a="skinpick" data-v="" aria-label="Aucun skin">∅</button>'+SKINS.map(f=>{ const own=!f.ev||owned(f.p); return '<button class="skt'+(L.skin===f.p?' on':'')+(own?'':' lock')+(f.ev?' ev':'')+'" data-a="'+(own?'skinpick':'skinlock')+'" data-v="'+esc(f.p)+'" title="'+esc(f.n+(f.ev?(own?' · skin évènement':(/Pionnier/i.test(f.p)?' · réservé aux comptes migrés vers Google':' · à gagner en tournoi')):''))+'" aria-label="'+esc(f.n)+'" style="background-image:url(&quot;'+esc(absU(f.p))+'&quot;)">'+(own?'':'<b class="lk">🔒</b>')+'</button>'; }).join('')+'</div>'+(SKINS_STATE==='load'?'<p class="small muted">Chargement des skins…</p>':SKINS.length?'<p class="small muted">Ton adversaire en ligne voit ton skin sur tes pions.</p>':'<p class="small muted">Aucun skin chargé. Vérifie ta connexion puis rouvre cet onglet. Pour en ajouter : images dans le dossier <b>skins</b> de ton dépôt GitHub.</p>')+(SKINS.some(f=>f.ev)?'<p class="small muted">🔒 Skins évènement : ils se débloquent en gagnant un tournoi.</p>':'')+'</div>'
   +'<div class="field"><div class="eyebrow">Motif sur les pions</div><div class="seg">'+Object.keys(MARKS).map(k=>'<button class="'+(L.mark===k?'on':'')+'" data-a="look" data-k="mark" data-v="'+k+'" aria-label="'+MARKS[k][1]+'">'+MARKS[k][0]+'</button>').join('')+'</div></div>'
   +'<div class="field"><div class="eyebrow">Finition</div><div class="seg"><button class="'+(L.style==='glossy'?'on':'')+'" data-a="look" data-k="style" data-v="glossy">Brillante</button><button class="'+(L.style==='flat'?'on':'')+'" data-a="look" data-k="style" data-v="flat">Mate</button></div></div>'
   +'<div class="field"><div class="eyebrow">Couleur du plateau</div><div class="swr">'+Object.keys(BOARDS).map(k=>'<button class="sw round '+(L.board===k?'on':'')+'" data-a="look" data-k="board" data-v="'+k+'" aria-label="'+BOARDS[k][0]+'" title="'+BOARDS[k][0]+'"><i style="background:'+(BOARDS[k][1]||'#2347D6')+'"></i></button>').join('')+'</div></div></div>';
@@ -1423,7 +1426,7 @@ const encSeg=x=>encodeURIComponent(x).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).
 function fixP(u){ if(typeof u!=='string'||u.indexOf('skins/')!==0) return u; const r=u.slice(6); if(/%[0-9A-F]{2}/i.test(r)&&!/[\s"'()<>]/.test(r)) return u; try{ return 'skins/'+r.split('/').map(x=>encSeg(x)).join('/'); }catch(e){ return u; } }
 function okImg(u){ return typeof u==='string'&&u.length<200&&/^skins\/[A-Za-z0-9%._~-]+\.(png|jpe?g|webp|gif|svg)$/i.test(u)&&u.indexOf('..')<0; }
 function absU(u){ try{ return new URL(u,document.baseURI).href; }catch(e){ return u; } }
-function owned(p){ const o=(S.settings&&S.settings.owned)||{}; return !!o[p]; }
+function owned(p){ if(NET.isAdmin) return true; if(/event-Pionnier\./i.test(p)) return !!(S.settings&&S.settings.pioneer)||!!(window.QUATRO_AUTH&&window.QUATRO_AUTH.info()&&window.QUATRO_AUTH.info().google&&NET.prof); const o=(S.settings&&S.settings.owned)||{}; return !!o[p]; }
 function unlockSkin(p,from){ p=fixP(p); if(!okImg(p)||owned(p)) return false; S.settings.owned=Object.assign({},S.settings.owned||{},{[p]:{from:from||'',at:Date.now()}}); save(); return true; }
 const SKCSS={};
 function skinStyle(){ let el=document.getElementById('skinstyle'); if(!el){ el=document.createElement('style'); el.id='skinstyle'; document.head.appendChild(el); }
@@ -1468,6 +1471,41 @@ async function loadSkins(){
   SKINS_STATE='ok'; refreshSkins(); if(tab==='me'&&!full) render();
 }
 loadSkins();
+
+/* ---------- Compte Google (facultatif, ne bloque personne) ---------- */
+function gId(){ return (window.QUATRO_GOOGLE&&window.QUATRO_GOOGLE.clientId)||''; }
+function gOn(){ return !!(window.QUATRO_AUTH&&window.QUATRO_CONFIGURED&&(gId()||/[?&]google\b/.test(location.search))); }
+function accountCard(){
+  if(!gOn()) return '';
+  const a=window.QUATRO_AUTH.info();
+  if(a&&a.google) return '<div class="card stack acct"><div><h3>Compte</h3><p class="small muted" style="margin-top:4px">Connecté avec Google'+(a.email?' : <b>'+esc(a.email)+'</b>':'')+'. Ton compte te suit sur tous tes appareils.</p></div><button class="btn line sm" data-a="gout">Se déconnecter</button></div>';
+  return '<div class="card stack acct"><div><h3>Compte</h3><p class="small muted" style="margin-top:4px">Tu joues avec un compte sur cet appareil. Lie-le à Google pour le garder et le retrouver ailleurs. C’est facultatif : tout continue de marcher sans.</p></div><button class="btn" data-a="gopen" data-v="migrate">Migrer mon compte vers Google</button><button class="btn sec" data-a="gopen" data-v="login">Se connecter avec Google</button></div>';
+}
+let GIS=null;
+function gLoad(){ if(GIS) return GIS; GIS=new Promise((ok,ko)=>{ if(window.google&&google.accounts&&google.accounts.id) return ok(); const s=document.createElement('script'); s.src='https://accounts.google.com/gsi/client'; s.async=true; s.onload=()=>ok(); s.onerror=()=>{ GIS=null; ko(new Error('gis')); }; document.head.appendChild(s); }); return GIS; }
+async function gsheet(mode){
+  if(!window.QUATRO_AUTH||!gId()){ toast('La connexion Google n’est pas encore activée.'); return; }
+  const mig=mode==='migrate';
+  sheet('<h3>'+(mig?'Migrer mon compte':'Se connecter avec Google')+'</h3><p class="small muted" style="margin:6px 0 12px">'+(mig?'Ton compte actuel (Elo, historique, skins) est relié à ton compte Google. Rien n’est perdu.':'Retrouve le compte déjà lié à ton Google. Si tu n’as pas encore migré, utilise d’abord « Migrer mon compte » sur l’appareil où tu as joué.')+'</p><div class="gbtnbox" id="gbtn"><span class="small muted">Chargement…</span></div><p class="small muted" id="gmsg" style="margin-top:10px"></p><button class="btn line sm" data-a="sheetclose" style="margin-top:10px">Annuler</button>');
+  try{
+    await gLoad();
+    google.accounts.id.initialize({client_id:gId(),callback:r=>gDone(r.credential,mig),use_fedcm_for_prompt:true});
+    const b=document.getElementById('gbtn'); if(!b) return; b.innerHTML='';
+    google.accounts.id.renderButton(b,{theme:'filled_blue',size:'large',text:mig?'continue_with':'signin_with',shape:'pill',locale:(document.documentElement.lang||'fr'),width:260});
+  }catch(e){ const m=document.getElementById('gmsg'); if(m) m.textContent='Impossible de charger Google. Vérifie ta connexion.'; }
+}
+async function gDone(cred,mig){
+  const m=document.getElementById('gmsg'); if(m) m.textContent='Connexion…';
+  try{
+    const r=await window.QUATRO_AUTH.google(cred,mig);
+    let pio=false; if(mig&&(S.history.length||NET.prof)){ S.settings.pioneer=true; save(); pio=true; }
+    toast(mig?(pio?'Compte migré ! Skin Pionnier débloqué.':'Compte migré !'):'Connecté !'); setTimeout(()=>location.reload(),pio?1800:600);
+  }catch(e){
+    const msg=e.code==='linked'?'Ce compte Google est déjà lié à un compte Quatro. Utilise « Se connecter avec Google ».':e.code==='nolink'?'Aucun compte Quatro n’est encore lié à ce Google. Sur l’appareil où tu joues, choisis « Migrer mon compte ».':'Échec de la connexion Google. Réessaie.';
+    if(m) m.textContent=msg; else toast(msg);
+  }
+}
+function gSignOut(){ if(!confirm('Se déconnecter de ce compte Google sur cet appareil ?')) return; window.QUATRO_AUTH.signOut(); location.reload(); }
 
 /* ---------- Sons ---------- */
 let AC=null;
@@ -1914,7 +1952,7 @@ function drawTourSetup(){
   if(NET.isAdmin===undefined){ loadAdmin().then(()=>{ if(full==='tourset') drawTourSetup(); }); }
   tab='online'; full='tourset'; G=null; Z=null; drawTabs(); const o=TS;
   const seg=(k,arr)=>'<div class="seg">'+arr.map(a=>'<button class="'+(o[k]===a[0]?'on':'')+'" data-a="tset" data-k="'+k+'" data-v="'+a[0]+'">'+a[1]+'</button>').join('')+'</div>';
-  const evs=(NET.isAdmin&&o.official)?SKINS.filter(f=>f.ev):[];
+  const evs=(NET.isAdmin&&o.official)?SKINS.filter(f=>f.ev&&!/Pionnier/i.test(f.p)):[];
   $('#app').innerHTML='<div class="top"><button class="icon-btn" data-a="tourleave" aria-label="Retour">'+IC.back+'</button><div class="who grow"><b>Nouveau tournoi</b><span>Élimination directe, arbre automatique</span></div></div><div class="stack"><div class="card stack">'
    +'<div><div class="eyebrow" style="margin-bottom:6px">Format d’un duel</div>'+seg('bo',[[1,'1 partie'],[3,'Meilleur des 3']])+'</div>'
    +'<div><div class="eyebrow" style="margin-bottom:6px">Joueurs maximum</div>'+seg('max',[[8,'8'],[16,'16'],[32,'32'],[64,'64']])+'</div>'
@@ -3050,7 +3088,24 @@ const I18N_DICT={
 "Officiel": "Official",
 "Les tournois officiels (avec skin évènement) sont réservés aux organisateurs agréés. Ton identifiant : ": "Official tournaments (with an event skin) are reserved for approved organizers. Your ID: ",
 "Aucun skin évènement dans le dossier skins (fichiers event-…).": "No event skin in the skins folder (event-… files).",
-"🏅 Tournoi officiel · ": "🏅 Official tournament · "
+"🏅 Tournoi officiel · ": "🏅 Official tournament · ",
+"Compte": "Account",
+"Tu joues avec un compte sur cet appareil. Lie-le à Google pour le garder et le retrouver ailleurs. C’est facultatif : tout continue de marcher sans.": "You are playing with an account on this device. Link it to Google to keep it and find it elsewhere. It's optional: everything keeps working without it.",
+"Migrer mon compte vers Google": "Migrate my account to Google",
+"Se connecter avec Google": "Sign in with Google",
+"Se déconnecter": "Sign out",
+"Migrer mon compte": "Migrate my account",
+"Ton compte actuel (Elo, historique, skins) est relié à ton compte Google. Rien n’est perdu.": "Your current account (Elo, history, skins) is linked to your Google account. Nothing is lost.",
+"Retrouve le compte déjà lié à ton Google. Si tu n’as pas encore migré, utilise d’abord « Migrer mon compte » sur l’appareil où tu as joué.": "Find the account already linked to your Google. If you haven't migrated yet, first use “Migrate my account” on the device where you played.",
+"La connexion Google n’est pas encore activée.": "Google sign-in is not enabled yet.",
+"Compte migré !": "Account migrated!",
+"Connecté !": "Signed in!",
+"Impossible de charger Google. Vérifie ta connexion.": "Couldn't load Google. Check your connection.",
+"Échec de la connexion Google. Réessaie.": "Google sign-in failed. Try again.",
+"Ce compte Google est déjà lié à un compte Quatro. Utilise « Se connecter avec Google ».": "This Google account is already linked to a Quatro account. Use “Sign in with Google”.",
+"Aucun compte Quatro n’est encore lié à ce Google. Sur l’appareil où tu joues, choisis « Migrer mon compte ».": "No Quatro account is linked to this Google yet. On the device where you play, choose “Migrate my account”.",
+"Skin Pionnier : migre ton compte vers Google pour le débloquer.": "Pioneer skin: migrate your account to Google to unlock it.",
+"Compte migré ! Skin Pionnier débloqué.": "Account migrated! Pioneer skin unlocked."
 };
 let LANG='fr';
 const I18N_COLLECT=/[?&]i18n=collect\b/.test(location.search)?(window.__i18nMiss=new Set()):null;
@@ -3183,6 +3238,7 @@ const mj=/^#join-([A-Za-z0-9]{5})$/.exec(location.hash||'');
 if(mj){ tab='online'; PENDING=mj[1].toUpperCase(); netInit(); }
 applyLook();
 render();
+{ const sp=document.getElementById('splash'); const t0=window.__t0||Date.now(); const off=()=>{ if(!sp) return; sp.classList.add('off'); setTimeout(()=>sp.remove(),450); }; setTimeout(off,Math.max(250,700-(Date.now()-t0))); }
 acqInit(); if(/[?&]stats\b/.test(location.search)) showStats();
 })();
 </script>
