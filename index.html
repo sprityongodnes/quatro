@@ -1528,10 +1528,19 @@ async function cloudBoot(){
 
 /* ---------- Sons ---------- */
 let AC=null;
+const SONS={};
+function sonFile(k){
+  if(SONS[k]!==undefined) return SONS[k];
+  SONS[k]=null;
+  fetch('sons/'+k+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((ok,ko)=>AC.decodeAudioData(b,ok,ko))).then(buf=>{SONS[k]=buf;}).catch(()=>{});
+  return null;
+}
 function sfx(k){
   if(!S.settings.sound) return;
   try{
     AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume();
+    const fb=sonFile(k);
+    if(fb){ const src=AC.createBufferSource(), g=AC.createGain(); g.gain.value=.9; src.buffer=fb; src.connect(g); g.connect(AC.destination); src.start(); return; }
     const t=AC.currentTime;
     const tone=(f0,f1,at,dur,type,vol)=>{ const o=AC.createOscillator(), g=AC.createGain(); o.type=type||'sine'; o.frequency.setValueAtTime(f0,t+at); if(f1) o.frequency.exponentialRampToValueAtTime(f1,t+at+dur); g.gain.setValueAtTime(vol||.12,t+at); g.gain.exponentialRampToValueAtTime(.0001,t+at+dur); o.connect(g); g.connect(AC.destination); o.start(t+at); o.stop(t+at+dur+.02); };
     if(k==='drop') tone(260,110,0,.12,'triangle',.16);
