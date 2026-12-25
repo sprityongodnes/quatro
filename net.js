@@ -28,10 +28,26 @@
       var r2 = await fetch(TOKEN_BASE + '/v1/token?key=' + encodeURIComponent(cfg.apiKey), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(auth.refresh) });
       if (!r2.ok) { auth = null; saveAuth(); return signIn(); }
       var j2 = await r2.json();
-      auth = { uid: j2.user_id, idToken: j2.id_token, refresh: j2.refresh_token, exp: Date.now() + (+j2.expires_in) * 1000 - 60000 };
+      auth = { uid: j2.user_id, idToken: j2.id_token, refresh: j2.refresh_token, exp: Date.now() + (+j2.expires_in) * 1000 - 60000, g: auth.g, email: auth.email };
       saveAuth();
     }
   }
+  /* Compte Google (facultatif) : lie le compte anonyme actuel (migration) ou se connecte à un compte déjà lié. */
+  window.QUATRO_AUTH = {
+    info: function () { return auth ? { uid: auth.uid, google: !!auth.g, email: auth.email || '' } : null; },
+    google: async function (credential, link) {
+      await ready();
+      var prev = auth, body = { postBody: 'id_token=' + encodeURIComponent(credential) + '&providerId=google.com', requestUri: location.origin || 'http://localhost', returnIdpCredential: true, returnSecureToken: true };
+      if (link) body.idToken = auth.idToken;
+      var r = await fetch(AUTH_BASE + '/v1/accounts:signInWithIdp?key=' + encodeURIComponent(cfg.apiKey), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      var j = {}; try { j = await r.json(); } catch (e) {}
+      if (!r.ok) { var m = (j.error && j.error.message) || String(r.status); throw fail(/ALREADY_LINKED|CREDENTIAL_ALREADY/i.test(m) ? 'linked' : 'auth', m); }
+      if (!link && j.isNewUser) { throw fail('nolink', 'Aucun compte Quatro lié à ce compte Google'); }
+      auth = { uid: j.localId, idToken: j.idToken, refresh: j.refreshToken, exp: Date.now() + (+j.expiresIn) * 1000 - 60000, g: true, email: j.email || '' };
+      saveAuth(); return { uid: auth.uid, email: auth.email, isNew: !!j.isNewUser, prev: prev && prev.uid };
+    },
+    signOut: function () { auth = null; saveAuth(); }
+  };
   function ready() {
     if (auth && Date.now() < auth.exp) return Promise.resolve();
     if (!authP) authP = signIn().then(function () { authP = null; }, function (e) { authP = null; throw e; });
