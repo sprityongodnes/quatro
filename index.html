@@ -651,7 +651,7 @@ function load(){
   return s;
 }
 let S=load();
-function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} }
+function save(){ S.ts=Date.now(); try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} if(typeof cloudPush==='function') cloudPush(); }
 
 /* ---------- bot (worker) ---------- */
 const Bot=(function(){
@@ -1506,6 +1506,25 @@ async function gDone(cred,mig){
   }
 }
 function gSignOut(){ if(!confirm('Se déconnecter de ce compte Google sur cet appareil ?')) return; window.QUATRO_AUTH.signOut(); location.reload(); }
+
+/* ---------- Sauvegarde de la progression dans le compte Google ---------- */
+let CLOUD={t:null,busy:false,skip:false,done:false};
+function gLinked(){ const a=window.QUATRO_AUTH&&window.QUATRO_AUTH.info(); return !!(a&&a.google&&NET.ready&&NET.id); }
+function pscore(s){ return (+s.xp||0)+20*((s&&s.history&&s.history.length)||0); }
+function cloudDoc(){ const c=JSON.parse(JSON.stringify(S)); delete c.cur; return {id:'save-'+NET.id,type:'save',hostId:NET.id,ts:S.ts||0,score:pscore(S),lastAt:Date.now(),data:JSON.stringify(c)}; }
+function cloudPush(now){
+  if(CLOUD.skip||!CLOUD.done||!gLinked()) return; clearTimeout(CLOUD.t);
+  CLOUD.t=setTimeout(async()=>{ try{ if(pscore(S)<=0) return; const d=cloudDoc(); if(d.data.length>900000) return; await NET.db.doc('matches/save-'+NET.id).set(d); }catch(e){} }, now?0:4000);
+}
+async function cloudBoot(){
+  if(CLOUD.done||!gLinked()) return;
+  try{
+    const sn=await NET.db.doc('matches/save-'+NET.id).get(); const r=sn.exists?sn.data():null; const ls=pscore(S);
+    const pull=r&&(r.score>ls||(r.score===ls&&(r.ts||0)>(S.ts||0)));
+    if(pull&&r.data){ const o=JSON.parse(r.data); CLOUD.skip=true; const keep=S.cur; Object.keys(S).forEach(k=>delete S[k]); Object.assign(S,o); if(keep&&!S.cur) S.cur=keep; try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} CLOUD.skip=false; CLOUD.done=true; applyLook(); if(!full) render(); toast('Progression retrouvée.'); }
+    else { CLOUD.done=true; if(ls>0&&(!r||ls>r.score||(S.ts||0)>(r.ts||0))) cloudPush(true); }
+  }catch(e){ CLOUD.skip=false; }
+}
 
 /* ---------- Sons ---------- */
 let AC=null;
@@ -3105,7 +3124,8 @@ const I18N_DICT={
 "Ce compte Google est déjà lié à un compte Quatro. Utilise « Se connecter avec Google ».": "This Google account is already linked to a Quatro account. Use “Sign in with Google”.",
 "Aucun compte Quatro n’est encore lié à ce Google. Sur l’appareil où tu joues, choisis « Migrer mon compte ».": "No Quatro account is linked to this Google yet. On the device where you play, choose “Migrate my account”.",
 "Skin Pionnier : migre ton compte vers Google pour le débloquer.": "Pioneer skin: migrate your account to Google to unlock it.",
-"Compte migré ! Skin Pionnier débloqué.": "Account migrated! Pioneer skin unlocked."
+"Compte migré ! Skin Pionnier débloqué.": "Account migrated! Pioneer skin unlocked.",
+"Progression retrouvée.": "Progress restored."
 };
 let LANG='fr';
 const I18N_COLLECT=/[?&]i18n=collect\b/.test(location.search)?(window.__i18nMiss=new Set()):null;
@@ -3238,6 +3258,7 @@ const mj=/^#join-([A-Za-z0-9]{5})$/.exec(location.hash||'');
 if(mj){ tab='online'; PENDING=mj[1].toUpperCase(); netInit(); }
 applyLook();
 render();
+try{ const ai=window.QUATRO_AUTH&&window.QUATRO_AUTH.info(); if(ai&&ai.google) netInit().then(()=>cloudBoot()); }catch(e){}
 { const sp=document.getElementById('splash'); const t0=window.__t0||Date.now(); const off=()=>{ if(!sp) return; sp.classList.add('off'); setTimeout(()=>sp.remove(),450); }; setTimeout(off,Math.max(250,700-(Date.now()-t0))); }
 acqInit(); if(/[?&]stats\b/.test(location.search)) showStats();
 })();
