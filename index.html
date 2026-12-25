@@ -75,7 +75,7 @@ p{margin:0}
 .lvl.auto b{font-size:17px;padding-top:2px}
 /* en-tête */
 .head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
-#splash{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .35s}#splash.off{opacity:0;pointer-events:none}#splash .wm{width:min(62vw,300px);height:auto}#splash .ld{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:#E83A47;animation:spl .8s linear infinite}@keyframes spl{to{transform:rotate(360deg)}}.wm-d{display:none!important}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .wm-l{display:none!important}:root:not([data-theme="light"]) .wm-d{display:block!important}}:root[data-theme="dark"] .wm-l{display:none!important}:root[data-theme="dark"] .wm-d{display:block!important}.brand .wm{height:22px;width:auto}.gbtnbox{display:flex;justify-content:center;min-height:44px}.acct{display:flex;flex-direction:column;gap:10px}
+#splash{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .35s}#splash.off{opacity:0;pointer-events:none}#splash .wm{width:min(82vw,460px);height:auto}#splash .ld{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:#E83A47;animation:spl .8s linear infinite}@keyframes spl{to{transform:rotate(360deg)}}.wm-d{display:none!important}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .wm-l{display:none!important}:root:not([data-theme="light"]) .wm-d{display:block!important}}:root[data-theme="dark"] .wm-l{display:none!important}:root[data-theme="dark"] .wm-d{display:block!important}.brand .wm{height:22px;width:auto}.gbtnbox{display:flex;justify-content:center;min-height:44px}.acct{display:flex;flex-direction:column;gap:10px}
 .brand{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:800;font-size:22px}
 .av{width:44px;height:44px;flex:none}
 .av svg{width:100%;height:100%;display:block}
@@ -253,7 +253,7 @@ textarea{width:100%;min-height:90px;border-radius:12px;border:1.5px solid var(--
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 
-<div id="splash" role="status" aria-label="Chargement"><img class="wm wm-l" src="logo-light.png" alt="Quatro"><img class="wm wm-d" src="logo-dark.png" alt="Quatro"><div class="ld"></div></div></head><body><script src="config.js"></script><script src="google.js"></script><script src="net.js"></script><div id="app"></div>
+<div id="splash" role="status" aria-label="Chargement"><img class="wm wm-l" src="splash-light.svg" alt="Quatro"><img class="wm wm-d" src="splash-dark.svg" alt="Quatro"><div class="ld"></div></div></head><body><script src="config.js"></script><script src="google.js"></script><script src="net.js"></script><div id="app"></div>
 <div class="tabs" id="tabs"><nav></nav></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -3259,7 +3259,7 @@ if(mj){ tab='online'; PENDING=mj[1].toUpperCase(); netInit(); }
 applyLook();
 render();
 try{ const ai=window.QUATRO_AUTH&&window.QUATRO_AUTH.info(); if(ai&&ai.google) netInit().then(()=>cloudBoot()); }catch(e){}
-{ const sp=document.getElementById('splash'); const t0=window.__t0||Date.now(); const off=()=>{ if(!sp) return; sp.classList.add('off'); setTimeout(()=>sp.remove(),450); }; setTimeout(off,Math.max(250,700-(Date.now()-t0))); }
+{ const sp=document.getElementById('splash'); const t0=window.__t0||Date.now(); const off=()=>{ if(!sp) return; sp.classList.add('off'); setTimeout(()=>sp.remove(),450); }; const SPLASH_MS=3500; setTimeout(off,Math.max(250,SPLASH_MS-(Date.now()-t0))); if(sp) setTimeout(()=>sp.addEventListener('click',off),1000); }
 acqInit(); if(/[?&]stats\b/.test(location.search)) showStats();
 })();
 </script>
